@@ -166,7 +166,7 @@ model Prescription {
     patientId     String
     patient       Patient     @relation(fields: [patientId], references: [id])
     instruction   String
-    followUpDate  DateTime
+    followUpDate  DateTime?
     createdAt     DateTime    @default(now())
     updatedAt     DateTime    @updatedAt
 
