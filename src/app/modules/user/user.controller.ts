@@ -3,6 +3,8 @@ import catchAsync from "../../shared/catchAsync";
 import { UserServices } from "./user.services";
 import sendResponse from "../../shared/sendResponse";
 import { pick } from "../../helper/pick";
+import { IJWTPayload } from "../../types/common";
+import httpStatus from "http-status";
 
 const createPatient = catchAsync(async (req: Request, res: Response) => {
   const result = await UserServices.createPatient(req);
@@ -34,7 +36,6 @@ const createDoctor = catchAsync(async (req: Request, res: Response) => {
     data: result,
   });
 });
-
 
 // Controller for normal searching, filtering, pagination and sorting
 // const getAllUserFromDB = catchAsync(async (req: Request, res: Response) => {
@@ -74,9 +75,37 @@ const getAllUserFromDB = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getMyProfile = catchAsync(
+  async (req: Request & { user?: IJWTPayload }, res: Response) => {
+    const user = req.user;
+    const result = await UserServices.getMyProfile(user as IJWTPayload);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "My profile data fetched!",
+      data: result,
+    });
+  },
+);
+
+const changeProfileStatus = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await UserServices.changeProfileStatus(id as string, req.body);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Users profile status changed!",
+    data: result,
+  });
+});
+
 export const UserController = {
   createPatient,
   createAdmin,
   createDoctor,
   getAllUserFromDB,
+  getMyProfile,
+  changeProfileStatus,
 };
