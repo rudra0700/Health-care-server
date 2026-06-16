@@ -2,17 +2,22 @@ import { Request } from "express";
 import { prisma } from "../../../../lib/prisma";
 import bcrypt from "bcryptjs";
 import { fileUploader } from "../../helper/fileUpload";
-import { UserRole } from "../../../../generated/prisma/enums";
+import { UserRole, UserStatus } from "../../../../generated/prisma/enums";
 import { paginationHelper } from "../../helper/paginationHelper";
 import { Prisma } from "../../../../generated/prisma/client";
 import { userSearchableFields } from "./user.constant";
+import config from "../../../config";
+import { IJWTPayload } from "../../types/common";
 
 const createPatient = async (req: Request) => {
   if (req.file) {
     const uploadedResult = await fileUploader.uploadToCloudinary(req.file);
     req.body.patient.profilePhoto = uploadedResult?.secure_url;
   }
-  const hashedPassword = await bcrypt.hash(req.body.password, 10);
+  const hashedPassword = await bcrypt.hash(
+    req.body.password,
+    Number(config.jwt.salt_round),
+  );
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.user.create({
@@ -185,9 +190,71 @@ const getAllUserFromDB = async (filter: any, options: any) => {
   };
 };
 
+const getMyProfile = async (user: IJWTPayload) => {
+  const userInfo = await prisma.user.findUniqueOrThrow({
+    where: {
+      email: user.email,
+      status: UserStatus.ACTIVE,
+    },
+    select: {
+      id: true,
+      email: true,
+      needPasswordChange: true,
+      role: true,
+      status: true,
+    },
+  });
+
+  let profileData;
+
+  if (userInfo.role === UserRole.PATIENT) {
+    profileData = await prisma.patient.findUnique({
+      where: {
+        email: userInfo.email,
+      },
+    });
+  } else if (userInfo.role === UserRole.DOCTOR) {
+    profileData = await prisma.doctor.findUnique({
+      where: {
+        email: userInfo.email,
+      },
+    });
+  } else if (userInfo.role === UserRole.ADMIN) {
+    profileData = await prisma.admin.findUnique({
+      where: {
+        email: userInfo.email,
+      },
+    });
+  }
+
+  return {
+    ...userInfo,
+    ...profileData,
+  };
+};
+
+const changeProfileStatus = async (id: string, payload: { status: UserStatus }) => {
+    const userData = await prisma.user.findUniqueOrThrow({
+        where: {
+            id
+        }
+    })
+
+    const updateUserStatus = await prisma.user.update({
+        where: {
+            id
+        },
+        data: payload
+    })
+
+    return updateUserStatus;
+};
+
 export const UserServices = {
   createPatient,
   createAdmin,
   createDoctor,
   getAllUserFromDB,
+  getMyProfile,
+  changeProfileStatus
 };

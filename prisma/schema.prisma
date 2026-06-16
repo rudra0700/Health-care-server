@@ -24,17 +24,20 @@ model User {
 }
 
 model Patient {
-    id            String         @id @default(uuid())
-    email         String         @unique
-    name          String
-    profilePhoto  String?
-    address       String?
-    isDeleted     Boolean        @default(false)
-    createdAt     DateTime       @default(now())
-    updatedAt     DateTime       @updatedAt
-    user          User           @relation(fields: [email], references: [email])
-    appointments  Appointment[]
-    prescriptions Prescription[]
+    id                String             @id @default(uuid())
+    email             String             @unique
+    name              String
+    profilePhoto      String?
+    address           String?
+    isDeleted         Boolean            @default(false)
+    createdAt         DateTime           @default(now())
+    updatedAt         DateTime           @updatedAt
+    user              User               @relation(fields: [email], references: [email])
+    appointments      Appointment[]
+    prescriptions     Prescription[]
+    reviews           Review[]
+    patientHealthData PatientHealthData?
+    medicalReports    MedicalReport[]
 
     @@map("patients")
 }
@@ -53,6 +56,7 @@ model Doctor {
     qualification       String
     currentWorkingPlace String
     designation         String
+    averageRating       Float               @default(0.0)
     isDeleted           Boolean             @default(false)
     createdAt           DateTime            @default(now())
     updatedAt           DateTime            @updatedAt
@@ -61,6 +65,7 @@ model Doctor {
     doctorSpecialties   DoctorSpecialties[]
     appointments        Appointment[]
     prescriptions       Prescription[]
+    reviews             Review[]
 
     @@map("doctors")
 }
@@ -139,6 +144,7 @@ model Appointment {
     updatedAt      DateTime          @updatedAt
     payments       Payment?
     prescriptions  Prescription?
+    review         Review?
 
     @@map("appointments")
 }
@@ -173,6 +179,60 @@ model Prescription {
     @@map("prescriptions")
 }
 
+model Review {
+    id            String      @id @default(uuid())
+    appointmentId String      @unique
+    appointment   Appointment @relation(fields: [appointmentId], references: [id])
+    doctorId      String
+    doctor        Doctor      @relation(fields: [doctorId], references: [id])
+    patientId     String
+    patient       Patient     @relation(fields: [patientId], references: [id])
+    rating        Int
+    comment       String?
+    createdAt     DateTime    @default(now())
+    updatedAt     DateTime    @updatedAt
+
+    @@map("reviews")
+}
+
+model PatientHealthData {
+    id                  String        @id @default(uuid())
+    patientId           String        @unique
+    patient             Patient       @relation(fields: [patientId], references: [id])
+    gender              Gender
+    dateOfBirth         String
+    bloodGroup          BloodGroup
+    hasAllergies        Boolean?      @default(false)
+    hasDiabetes         Boolean?      @default(false)
+    height              String
+    weight              String
+    smokingStatus       Boolean?      @default(false)
+    dietaryPreferences  String?
+    pregnancyStatus     Boolean?      @default(false)
+    mentalHealthHistory String?
+    immunizationStatus  String?
+    hasPastSurgeries    Boolean?      @default(false)
+    recentAnxiety       Boolean?      @default(false)
+    recentDepression    Boolean?      @default(false)
+    maritalStatus       MaritalStatus @default(UNMARRIED)
+    createdAt           DateTime      @default(now())
+    updatedAt           DateTime      @updatedAt
+
+    @@map("patient_health_datas")
+}
+
+model MedicalReport {
+    id         String   @id @default(uuid())
+    patientId  String
+    patient    Patient  @relation(fields: [patientId], references: [id])
+    reportName String
+    reportLink String
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+
+    @@map("madical_reports")
+}
+
 enum UserRole {
     PATIENT
     DOCTOR
@@ -200,4 +260,20 @@ enum PaymentStatus {
 enum Gender {
     MALE
     FEMALE
+}
+
+enum BloodGroup {
+    A_POSITIVE
+    B_POSITIVE
+    O_POSITIVE
+    AB_POSITIVE
+    A_NEGATIVE
+    B_NEGATIVE
+    O_NEGATIVE
+    AB_NEGATIVE
+}
+
+enum MaritalStatus {
+    MARRIED
+    UNMARRIED
 }
