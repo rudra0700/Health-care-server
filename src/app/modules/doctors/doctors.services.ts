@@ -1,4 +1,8 @@
-import { Doctor, Prisma } from "../../../../generated/prisma/client";
+import {
+  Doctor,
+  Prisma,
+  UserStatus,
+} from "../../../../generated/prisma/client";
 import { prisma } from "../../../../lib/prisma";
 import ApiErrors from "../../errors/apiErrors";
 import { extractJsonFromMessage } from "../../helper/extractJsonFromMessage";
@@ -225,9 +229,51 @@ Return your response in JSON format with full individual doctor data.
   return result;
 };
 
+const deleteFromDB = async (id: string): Promise<Doctor> => {
+  return await prisma.$transaction(async (transactionClient) => {
+    const deleteDoctor = await transactionClient.doctor.delete({
+      where: {
+        id,
+      },
+    });
+
+    await transactionClient.user.delete({
+      where: {
+        email: deleteDoctor.email,
+      },
+    });
+
+    return deleteDoctor;
+  });
+};
+
+const softDelete = async (id: string): Promise<Doctor> => {
+  return await prisma.$transaction(async (transactionClient) => {
+    const deleteDoctor = await transactionClient.doctor.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+      },
+    });
+
+    await transactionClient.user.update({
+      where: {
+        email: deleteDoctor.email,
+      },
+      data: {
+        status: UserStatus.DELETED,
+      },
+    });
+
+    return deleteDoctor;
+  });
+};
+
 export const DoctorService = {
   getAllFromDB,
   updateIntoDB,
   getAISuggestion,
   getByIdFromDB,
+  deleteFromDB,
+  softDelete,
 };

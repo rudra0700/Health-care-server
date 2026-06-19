@@ -4,6 +4,8 @@ import { auth } from "../../middlewares/auth";
 import { UserRole } from "../../../../generated/prisma/enums";
 const router = express.Router();
 
+router.get('/', ReviewController.getAllFromDB);
+
 router.post("/", auth(UserRole.PATIENT), ReviewController.insertIntoDB);
 
 export const ReviewRoutes = router;

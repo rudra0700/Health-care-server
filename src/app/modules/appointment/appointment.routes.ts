@@ -5,6 +5,8 @@ import { UserRole } from "../../../../generated/prisma/enums";
 
 const router = express.Router();
 
+router.get("/", auth(UserRole.ADMIN), AppointmentController.getAllFromDB);
+
 router.post(
   "/",
   auth(UserRole.PATIENT),

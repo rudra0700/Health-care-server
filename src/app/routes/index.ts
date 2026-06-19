@@ -10,6 +10,7 @@ import { PrescriptionRoutes } from "../modules/prescription/prescription.routes"
 import { ReviewRoutes } from "../modules/review/review.routes";
 import { PatientRoutes } from "../modules/patient/patient.routes";
 import { MetaRoutes } from "../modules/meta/meta.routes";
+import { AdminRoutes } from "../modules/admin/admin.routes";
 
 const router = express.Router();
 
@@ -33,6 +34,10 @@ const moduleRoutes = [
   {
     path: "/specialities",
     route: SpecialtiesRoutes,
+  },
+  {
+    path: "/admin",
+    route: AdminRoutes,
   },
   {
     path: "/doctor",

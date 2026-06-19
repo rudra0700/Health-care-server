@@ -4,6 +4,8 @@ import sendResponse from "../../shared/sendResponse";
 import { AppointmentServices } from "./appointment.services";
 import { IJWTPayload } from "../../types/common";
 import { pick } from "../../helper/pick";
+import { appointmentFilterableFields } from "./appointment.constant";
+import httpStatus from "http-status";
 
 const createAppointment = catchAsync(
   async (req: Request & { user?: IJWTPayload }, res: Response) => {
@@ -21,6 +23,19 @@ const createAppointment = catchAsync(
     });
   },
 );
+
+const getAllFromDB = catchAsync(async (req: Request, res: Response) => {
+  const filters = pick(req.query, appointmentFilterableFields);
+  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
+  const result = await AppointmentServices.getAllFromDB(filters, options);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Appointment retrieval successfully",
+    meta: result.meta,
+    data: result.data,
+  });
+});
 
 const getMyAppointment = catchAsync(
   async (req: Request & { user?: IJWTPayload }, res: Response) => {
@@ -65,6 +80,7 @@ const updateAppointmentStatus = catchAsync(
 
 export const AppointmentController = {
   createAppointment,
+  getAllFromDB,
   getMyAppointment,
   updateAppointmentStatus,
 };

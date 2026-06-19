@@ -1,60 +1,118 @@
-
+import { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../../lib/prisma";
 import ApiErrors from "../../errors/apiErrors";
+import { IOptions, paginationHelper } from "../../helper/paginationHelper";
 import { IJWTPayload } from "../../types/common";
-import httpStatus from 'http-status'
-
+import httpStatus from "http-status";
 
 const insertIntoDB = async (user: IJWTPayload, payload: any) => {
-    const patientData = await prisma.patient.findUniqueOrThrow({
-        where: {
-            email: user.email
-        }
+  const patientData = await prisma.patient.findUniqueOrThrow({
+    where: {
+      email: user.email,
+    },
+  });
+
+  const appointmentData = await prisma.appointment.findUniqueOrThrow({
+    where: {
+      id: payload.appointmentId,
+    },
+  });
+
+  if (patientData.id !== appointmentData.patientId) {
+    throw new ApiErrors(
+      httpStatus.BAD_REQUEST,
+      "This is not your appointment!",
+    );
+  }
+
+  return await prisma.$transaction(async (tnx) => {
+    const result = await tnx.review.create({
+      data: {
+        appointmentId: appointmentData.id,
+        doctorId: appointmentData.doctorId,
+        patientId: appointmentData.patientId,
+        rating: payload.rating,
+        comment: payload.comment,
+      },
     });
 
-    const appointmentData = await prisma.appointment.findUniqueOrThrow({
-        where: {
-            id: payload.appointmentId
-        }
+    const avgRating = await tnx.review.aggregate({
+      _avg: {
+        rating: true,
+      },
+      where: {
+        doctorId: appointmentData.doctorId,
+      },
     });
 
-    if (patientData.id !== appointmentData.patientId) {
-        throw new ApiErrors(httpStatus.BAD_REQUEST, "This is not your appointment!")
-    }
+    await tnx.doctor.update({
+      where: {
+        id: appointmentData.doctorId,
+      },
+      data: {
+        averageRating: avgRating._avg.rating as number,
+      },
+    });
 
-    return await prisma.$transaction(async (tnx) => {
-        const result = await tnx.review.create({
-            data: {
-                appointmentId: appointmentData.id,
-                doctorId: appointmentData.doctorId,
-                patientId: appointmentData.patientId,
-                rating: payload.rating,
-                comment: payload.comment
-            }
-        });
+    return result;
+  });
+};
 
-        const avgRating = await tnx.review.aggregate({
-            _avg: {
-                rating: true
-            },
-            where: {
-                doctorId: appointmentData.doctorId
-            }
-        })
+const getAllFromDB = async (filters: any, options: IOptions) => {
+  const { limit, page, skip } = paginationHelper(options);
+  const { patientEmail, doctorEmail } = filters;
+  const andConditions = [];
 
-        await tnx.doctor.update({
-            where: {
-                id: appointmentData.doctorId
-            },
-            data: {
-                averageRating: avgRating._avg.rating as number
-            }
-        })
+  if (patientEmail) {
+    andConditions.push({
+      patient: {
+        email: patientEmail,
+      },
+    });
+  }
 
-        return result;
-    })
+  if (doctorEmail) {
+    andConditions.push({
+      doctor: {
+        email: doctorEmail,
+      },
+    });
+  }
+
+  const whereConditions: Prisma.ReviewWhereInput =
+    andConditions.length > 0 ? { AND: andConditions } : {};
+
+  const result = await prisma.review.findMany({
+    where: whereConditions,
+    skip,
+    take: limit,
+    orderBy:
+      options.sortBy && options.sortOrder
+        ? { [options.sortBy]: options.sortOrder }
+        : {
+            createdAt: "desc",
+          },
+    include: {
+      doctor: true,
+      patient: true,
+      //appointment: true,
+    },
+  });
+  const total = await prisma.review.count({
+    where: whereConditions,
+  });
+
+  return {
+    meta: {
+      total,
+      page,
+      limit,
+    },
+    data: result,
+  };
 };
 
 export const ReviewService = {
-    insertIntoDB
-}
+  insertIntoDB,
+  getAllFromDB,
+};
