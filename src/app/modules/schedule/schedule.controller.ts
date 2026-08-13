@@ -4,9 +4,10 @@ import sendResponse from "../../shared/sendResponse";
 import { ScheduleService } from "./schedule.services";
 import { pick } from "../../helper/pick";
 import { IJWTPayload } from "../../types/common";
+import httpStatus from "http-status";
 
 const insertIntoDB = catchAsync(async (req: Request, res: Response) => {
-  const result = await ScheduleService.insertIntoDB(req.body);
+  const result = await ScheduleService.inserIntoDB(req.body);
 
   sendResponse(res, {
     statusCode: 201,
@@ -14,6 +15,17 @@ const insertIntoDB = catchAsync(async (req: Request, res: Response) => {
     message: "Schedule created successfully!",
     data: result,
   });
+});
+
+const getByIdFromDB = catchAsync(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const result = await ScheduleService.getByIdFromDB(id as string);
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,
+        message: 'Schedule retrieval successfully',
+        data: result,
+    });
 });
 
 const schedulesForDoctor = catchAsync(async (req: Request & {user?: IJWTPayload}, res: Response) => {
@@ -49,4 +61,5 @@ export const scheduleController = {
   insertIntoDB,
   schedulesForDoctor,
   deleteScheduleFromDB,
+  getByIdFromDB,
 };

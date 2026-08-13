@@ -52,7 +52,8 @@ const getMyAppointment = catchAsync(
       statusCode: 200,
       success: true,
       message: "Appointment fetched successfully!",
-      data: result,
+      data: result.data,
+      meta: result.meta,
     });
   },
 );

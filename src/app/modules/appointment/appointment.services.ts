@@ -11,6 +11,8 @@ import { stripe } from "../../helper/stripe";
 import { IJWTPayload } from "../../types/common";
 import { v4 as uuidv4 } from "uuid";
 import httpStatus from "http-status";
+import { IAuthUser } from "../../interfaces/common";
+import { IPaginationOptions } from "../../interfaces/pagination";
 
 const createAppointment = async (
   user: IJWTPayload,
@@ -168,67 +170,158 @@ const getAllFromDB = async (filters: any, options: IOptions) => {
   };
 };
 
-const getMyAppointment = async (
-  user: IJWTPayload,
-  filters: any,
-  options: IOptions,
-) => {
-  const { page, limit, skip, sortBy, sortOrder } = paginationHelper(options);
-  const { ...filterData } = filters;
+// before update
+// const getMyAppointment = async (
+//   user: IJWTPayload,
+//   filters: any,
+//   options: IOptions,
+// ) => {
+//   const { page, limit, skip, sortBy, sortOrder } = paginationHelper(options);
+//   const { ...filterData } = filters;
 
-  const andConditions: Prisma.AppointmentWhereInput[] = [];
+//   const andConditions: Prisma.AppointmentWhereInput[] = [];
 
-  if (user.role === UserRole.PATIENT) {
-    andConditions.push({
-      patient: {
-        email: user.email,
-      },
+//   if (user.role === UserRole.PATIENT) {
+//     andConditions.push({
+//       patient: {
+//         email: user.email,
+//       },
+//     });
+//   } else if (user.role === UserRole.DOCTOR) {
+//     andConditions.push({
+//       doctor: {
+//         email: user.email,
+//       },
+//     });
+//   }
+
+//   if (Object.keys(filterData).length > 0) {
+//     const filterConditions = Object.keys(filterData).map((key) => ({
+//       [key]: {
+//         equals: (filterData as any)[key],
+//       },
+//     }));
+
+//     andConditions.push(...filterConditions);
+//   }
+
+//   const whereConditions: Prisma.AppointmentWhereInput =
+//     andConditions.length > 0 ? { AND: andConditions } : {};
+
+//   const result = await prisma.appointment.findMany({
+//     where: whereConditions,
+//     skip,
+//     take: limit,
+//     orderBy: {
+//       [sortBy]: sortOrder,
+//     },
+//     include:
+//       user.role === UserRole.DOCTOR ? { patient: true } : { doctor: true },
+//   });
+
+//   const total = await prisma.appointment.count({
+//     where: whereConditions,
+//   });
+
+//   return {
+//     meta: {
+//       total,
+//       limit,
+//       page,
+//     },
+//     data: result,
+//   };
+// };
+
+// after update
+const getMyAppointment = async (user: IAuthUser, filters: any, options: IPaginationOptions) => {
+    const { page, limit, skip, sortBy, sortOrder } = paginationHelper(options);
+    const { ...filterData } = filters;
+
+    const andConditions: Prisma.AppointmentWhereInput[] = [];
+
+    if (user?.role === UserRole.PATIENT) {
+        andConditions.push({
+            patient: {
+                email: user?.email
+            }
+        })
+    }
+    else if (user?.role === UserRole.DOCTOR) {
+        andConditions.push({
+            doctor: {
+                email: user?.email
+            }
+        })
+    }
+
+    if (Object.keys(filterData).length > 0) {
+        const filterConditions = Object.keys(filterData).map(key => ({
+            [key]: {
+                equals: (filterData as any)[key]
+            }
+        }))
+
+        andConditions.push(...filterConditions)
+    }
+
+    const whereConditions: Prisma.AppointmentWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
+
+    const result = await prisma.appointment.findMany({
+        where: whereConditions,
+        skip,
+        take: limit,
+        orderBy: {
+            [sortBy]: sortOrder
+        },
+        include: user?.role === UserRole.DOCTOR ?
+            {
+                patient: true,
+                schedule: true,
+                prescription: true,
+                review: true,
+                payment: true,
+                doctor: {
+                    include: {
+                        doctorSpecialties: {
+                            include: {
+                                specialities: true
+                            }
+                        }
+                    }
+                }
+            } : {
+                doctor: {
+                    include: {
+                        doctorSpecialties: {
+                            include: {
+                                specialities: true
+                            }
+                        }
+                    }
+                },
+                schedule: true,
+                prescription: true,
+                review: true,
+                payment: true,
+                patient: true
+            }
     });
-  } else if (user.role === UserRole.DOCTOR) {
-    andConditions.push({
-      doctor: {
-        email: user.email,
-      },
+
+    const total = await prisma.appointment.count({
+        where: whereConditions
     });
-  }
 
-  if (Object.keys(filterData).length > 0) {
-    const filterConditions = Object.keys(filterData).map((key) => ({
-      [key]: {
-        equals: (filterData as any)[key],
-      },
-    }));
+    return {
+        meta: {
+            total,
+            limit,
+            page
+        },
+        data: result
+    }
 
-    andConditions.push(...filterConditions);
-  }
-
-  const whereConditions: Prisma.AppointmentWhereInput =
-    andConditions.length > 0 ? { AND: andConditions } : {};
-
-  const result = await prisma.appointment.findMany({
-    where: whereConditions,
-    skip,
-    take: limit,
-    orderBy: {
-      [sortBy]: sortOrder,
-    },
-    include:
-      user.role === UserRole.DOCTOR ? { patient: true } : { doctor: true },
-  });
-
-  const total = await prisma.appointment.count({
-    where: whereConditions,
-  });
-
-  return {
-    meta: {
-      total,
-      limit,
-      page,
-    },
-    data: result,
-  };
-};
+}
 
 const updateAppointmentStatus = async (
   appointmentId: string,

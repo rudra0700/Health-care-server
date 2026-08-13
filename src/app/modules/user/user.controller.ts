@@ -6,7 +6,7 @@ import { pick } from "../../helper/pick";
 import { IJWTPayload } from "../../types/common";
 import httpStatus from "http-status";
 
-const createPatient = catchAsync(async (req: Request, res: Response) => {
+const createPatient : any = catchAsync(async (req: Request, res: Response) => {
   const result = await UserServices.createPatient(req);
 
   sendResponse(res, {

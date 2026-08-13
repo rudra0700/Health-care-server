@@ -12,6 +12,7 @@ export const auth = (...roles: string[]) => {
   ) => {
     try {
       const token = req.cookies.accessToken;
+      console.log("token",token);
       if (!token) {
         throw new ApiErrors(httpStatus.FORBIDDEN, "You are not authorized!");
       }
@@ -20,6 +21,7 @@ export const auth = (...roles: string[]) => {
         token,
         config.jwt.jwt_access_secret as string,
       );
+
 
       req.user = verifyUser;
 
